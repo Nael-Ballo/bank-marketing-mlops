@@ -15,6 +15,9 @@ PROBA = np.array([0.9, 0.4, 0.2, 0.05])
         (0.3, 60.0),  # 2 appels (10 €) + 1 manqué (50 €)
         (0.1, 15.0),  # 3 appels (15 €), aucun manqué
         (0.0, 20.0),  # tout le monde appelé : 4 × 5 €
+        # proba == seuil : >= appelle le 1er client (5 €) + 3e manqué (50 €) ;
+        # avec > on n'appellerait personne (2 manqués = 100 €)
+        (0.9, 55.0),
     ],
 )
 def test_cout_par_seuil(seuil, attendu):
