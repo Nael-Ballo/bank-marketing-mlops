@@ -63,3 +63,37 @@ validation ou le test, ces jeux ne sont plus « jamais vus » : le score annonc�
 (fuite). Chaque jeu a un rôle : le **train** apprend (y compris les hyperparamètres, par validation
 croisée interne), la **validation** choisit (le modèle, le seuil), le **test** annonce le score final,
 une seule fois.
+
+## Partie 3 — Choix du modèle dans MLflow
+
+Expérience MLflow `bank-marketing`, normalisation `standard`, un run par modèle
+(meilleur réglage de la partie 1, seuil choisi sur la validation parmi 0,05 ; 0,10 ; … ; 0,50).
+Tous les runs ont le même `data_md5` (`e6b0ca77…`) et `git_dirty = False` : mêmes données, code commité.
+
+| Run | cv_pr_auc | seuil | cout_val (choix) | cout_test (annonce) | pr_auc (test) |
+|-----|----------:|------:|-----------------:|--------------------:|--------------:|
+| **hgb-standard**    | **0.430** | 0.10 | **28 800 €** | **28 955 €** | **0.456** |
+| rf-standard     | 0.417 | 0.15 | 29 655 € | 29 890 € | 0.448 |
+| logreg-standard | 0.390 | 0.10 | 32 165 € | 31 605 € | 0.407 |
+| knn-standard    | 0.337 | 0.10 | 32 290 € | 33 275 € | 0.365 |
+
+Repère : appeler les 9 042 clients de la validation coûterait 45 210 € ; n'en appeler aucun,
+environ 53 000 € (≈ 1 058 souscripteurs manqués × 50 €).
+
+### 1. Quel modèle choisissez-vous, et pourquoi ?
+
+**hgb** (gradient boosting, `learning_rate=0.05`, `max_depth=None`, seuil 0,10) : c'est le run au
+**plus petit `cout_val`** (28 800 €), soit 855 € de moins que rf et environ 3 400 € de moins que logreg
+et knn sur la validation. Il est aussi le meilleur en PR AUC (CV 0.430), donc le classement par coût
+confirme celui par score. Le seuil bas (0,10) s'explique par l'asymétrie des coûts : manquer un
+souscripteur (50 €) coûte 10 fois plus qu'un appel (5 €), on préfère donc appeler large.
+C'est ce modèle qui deviendrait `@champion` dans le registre.
+
+### 2. Pourquoi choisir sur cout_val et pas sur cout_test ?
+
+Le **test sert à annoncer**, pas à choisir. Si on prenait le modèle au plus petit `cout_test`, le test
+aurait servi à une décision : il ne serait plus « jamais vu » et le coût annoncé serait trop optimiste
+(on aurait gardé le modèle qui a eu de la chance sur ces 9 043 clients). On choisit donc sur la
+validation (modèle et seuil), puis on lit `cout_test` **une seule fois** pour annoncer le coût attendu
+en production : environ 29 000 € pour hgb, proche de son `cout_val`, ce qui montre que le choix
+généralise bien.
